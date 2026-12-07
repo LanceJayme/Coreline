@@ -205,7 +205,7 @@ function readJson(req) {
   });
 }
 
-function readPersonnelFile(req) {
+function readPersonnelFileBody(req) {
   if (Buffer.isBuffer(req.body)) {
     if (req.body.length > MAX_PERSONNEL_FILE_SIZE) {
       const error = new Error(`Files must be ${MAX_PERSONNEL_FILE_SIZE / (1024 * 1024)} MB or smaller.`);
@@ -658,7 +658,7 @@ async function handleRequest(req, res) {
       if (!fileType || String(req.headers["content-type"] || "").toLowerCase() !== fileType.mimeType) {
         return send(res, 415, { message: "Upload a PDF, JPG, or PNG file." });
       }
-      const buffer = await readPersonnelFile(req);
+      const buffer = await readPersonnelFileBody(req);
       if (!buffer.length) return send(res, 400, { message: "The selected file is empty." });
       if (!fileType.signature(buffer)) return send(res, 415, { message: "The file contents do not match the selected file type." });
 
