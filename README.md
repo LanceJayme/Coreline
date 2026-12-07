@@ -31,7 +31,7 @@ PostgreSQL tables are `employees`, `users`, `attendance`, `leave_requests`, `lea
 
 ## Vercel demo deployment
 
-The project includes a Vercel function entry point and API rewrite. This deployment path is for demos with sample data only; it is not approved for real employee records or concurrent use. Each request reloads all relational data, while writes still replace full table snapshots. Concurrent requests or multiple function instances can overwrite changes. Login tokens are signed and expire after eight hours; logging out removes the token from that browser but cannot revoke a copied token before expiry.
+The project builds the frontend into a separate static `dist` directory for Vercel and uses a Vercel function entry point for API routes. This deployment path is for demos with sample data only; it is not approved for real employee records or concurrent use. Each request reloads all relational data, while writes still replace full table snapshots. Concurrent requests or multiple function instances can overwrite changes. Login tokens are signed and expire after eight hours; logging out removes the token from that browser but cannot revoke a copied token before expiry.
 
 1. Deploy this project to Vercel with the project root set to this folder. Vercel installs the dependencies from `package.json`. Document uploads are limited to 4 MB on Vercel to stay below the function request-size limit.
 2. In **Project Settings → Environment Variables**, configure `DATABASE_URL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` with the same server-side Supabase values used by local development. Use the Supabase session pooler for `DATABASE_URL`.
