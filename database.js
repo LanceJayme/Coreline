@@ -4,7 +4,7 @@ const { getDatabaseConnectionOptions } = require("./database-ssl");
 const pool = process.env.DATABASE_URL
   ? new Pool({
       ...getDatabaseConnectionOptions(process.env.DATABASE_URL),
-      max: 5
+      max: process.env.VERCEL === "1" ? 1 : 5
     })
   : null;
 

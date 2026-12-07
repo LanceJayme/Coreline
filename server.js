@@ -88,9 +88,32 @@ function loadLocalData() {
 }
 
 let data;
+let dataLoadedAt = 0;
+let dataLoadPromise = null;
+const VERCEL_DATA_CACHE_TTL_MS = 5000;
+
 async function saveData() {
-  if (pool) return saveDatabaseData(data);
+  if (pool) {
+    await saveDatabaseData(data);
+    dataLoadedAt = Date.now();
+    return;
+  }
   fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+}
+
+async function loadVercelData() {
+  if (data && Date.now() - dataLoadedAt < VERCEL_DATA_CACHE_TTL_MS) return;
+  if (!dataLoadPromise) {
+    dataLoadPromise = loadDatabaseData()
+      .then(loadedData => {
+        data = loadedData;
+        dataLoadedAt = Date.now();
+      })
+      .finally(() => {
+        dataLoadPromise = null;
+      });
+  }
+  await dataLoadPromise;
 }
 
 const STORAGE_BUCKET = "coreline-personnel";
@@ -866,7 +889,7 @@ async function vercelHandler(req, res) {
       throw new Error("VERCEL_SESSION_SECRET must contain at least 32 characters.");
     }
     validateStorageConfig();
-    data = await loadDatabaseData();
+    await loadVercelData();
     await handleRequest(req, res);
   } catch (error) {
     console.error(`Vercel request failed: ${error.message}`);
