@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coreline HRIS</title>
+  <link rel="stylesheet" href="/styles.css?v=35">
+</head>
+<body>
+  <div id="entryScreen" class="entry-screen">
+    <div class="entry-viewport">
+      <div id="entryTrack" class="entry-track">
+      <section class="entry-panel clock-entry" aria-label="Employee time clock">
+        <div class="entry-main">
+          <div class="entry-brand"><img class="coreline-logo" src="/assets/logo/Logo.png" alt="Coreline"></div>
+          <div class="clock-intro">
+            <p class="eyebrow">Employee time clock</p>
+            <h1>Make today<br><span>count.</span></h1>
+            <p class="login-description">Record your start or finish time using your employee account.</p>
+          </div>
+          <div class="clock-widget">
+            <span class="clock-live-dot"></span>
+            <time id="liveTime" class="live-time">--:--:--</time>
+            <span id="liveDate" class="live-date">Loading date…</span>
+          </div>
+          <form id="clockForm" class="clock-form">
+            <div class="clock-switch" role="group" aria-label="Choose a time-clock action">
+              <button type="button" class="clock-choice selected" data-clock-action="in" aria-pressed="true"><span>↘</span>Clock in</button>
+              <button type="button" class="clock-choice" data-clock-action="out" aria-pressed="false"><span>↗</span>Clock out</button>
+            </div>
+            <label>Employee ID<input id="clockUsername" name="employeeId" autocomplete="username" placeholder="e.g. EMP-001" required></label>
+            <label>Password<div class="password-field"><input id="clockPassword" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="password-toggle" type="button" data-password-toggle="clockPassword" aria-label="Show password" aria-controls="clockPassword" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M3 3l18 18"></path><path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a14.8 14.8 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.3 3.8-.8"></path></svg></button></div></label>
+            <p id="clockError" class="error" role="alert"></p>
+            <button id="clockSubmit" class="primary clock-submit" type="submit">Clock in</button>
+          </form>
+          <a class="login-link" href="#login" data-entry-target="login">Staff login <span aria-hidden="true">→</span></a>
+          <div id="clockResult" class="clock-result hidden" role="status"></div>
+          <p class="clock-security">Your attendance is recorded securely against your employee account.</p>
+        </div>
+      </section>
+
+      <section class="entry-panel login-entry" aria-label="System login" aria-hidden="true" inert>
+        <div class="entry-main login-main">
+          <div class="entry-brand"><img class="coreline-logo" src="/assets/logo/Logo.png" alt="Coreline"></div>
+          <div class="login-content">
+  <div id="loginScreen" class="login-screen">
+    <section class="login-card">
+      <img class="coreline-logo login-logo" src="/assets/logo/Logo.png" alt="Coreline">
+      <div>
+        <p class="eyebrow">Human Resource Information System</p>
+        <h1>Welcome back</h1>
+        <p class="login-description">Sign in to manage your team, attendance, and leave requests.</p>
+      </div>
+      <form id="loginForm">
+        <label>Username or Employee ID<input id="username" autocomplete="username" placeholder="Enter your username or Employee ID" required></label>
+        <label>Password<div class="password-field"><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="password-toggle" type="button" data-password-toggle="password" aria-label="Show password" aria-controls="password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M3 3l18 18"></path><path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a14.8 14.8 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.3 3.8-.8"></path></svg></button></div></label>
+        <p id="loginError" class="error"></p>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+      <button id="forgotPassword" class="forgot-password-link" type="button">Forgot password?</button>
+      <div class="demo-logins">
+        <span>Quick demo access</span>
+        <button type="button" data-login="hr" data-password="hr123">HR</button>
+        <button type="button" data-login="employee" data-password="emp123">Employee</button>
+      </div>
+    </section>
+    <a class="login-link" href="#clock" data-entry-target="clock"><span aria-hidden="true">←</span> Back to time clock</a>
+          </div>
+          </div>
+        </div>
+      </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="app" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand"><img class="coreline-logo sidebar-logo" src="/assets/logo/Logo.png" alt="Coreline"></div>
+      <nav>
+        <button class="nav-item active" data-page="dashboard"><span>▦</span>Dashboard</button>
+        <button class="nav-item hr-only" data-page="employees"><span>◎</span>Employees</button>
+        <button class="nav-item" data-page="personnel-files"><span>▤</span><span class="nav-label">My Records</span></button>
+        <button class="nav-item" data-page="attendance"><span>◷</span>Attendance</button>
+        <button class="nav-item" data-page="leaves"><span>◫</span>Leave requests</button>
+        <button class="nav-item" data-page="reports"><span>⌁</span>Reports</button>
+      </nav>
+      <button class="nav-item sidebar-settings" data-page="settings"><span>⚙</span>Settings</button>
+      <button id="logout" class="logout">↪ <span>Sign out</span></button>
+    </aside>
+
+    <main>
+      <header>
+        <div><p id="pageKicker">Overview</p><h2 id="pageTitle">Dashboard</h2></div>
+        <div class="header-actions">
+          <div class="notification-wrap">
+            <button id="notificationBell" class="notification-bell" type="button" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" aria-controls="notificationPanel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg>
+              <span id="notificationCount" class="notification-count hidden"></span>
+            </button>
+            <section id="notificationPanel" class="notification-panel hidden" aria-label="Notifications">
+              <div class="notification-header"><div><h3>Notifications</h3><span id="notificationSummary">You’re all caught up</span></div><button id="markAllNotificationsRead" type="button" class="mark-all-read">Mark all read</button></div>
+              <div id="notificationList" class="notification-list"></div>
+            </section>
+          </div>
+          <div class="profile"><div class="avatar" id="avatar">HR</div><div><strong id="userName"></strong><span id="userRole"></span></div></div>
+        </div>
+      </header>
+      <section id="content"></section>
+    </main>
+  </div>
+  <div id="modal" class="modal hidden"></div>
+  <div id="toast" class="toast"></div>
+  <script src="/app.js?v=33"></script>
+</body>
+</html>

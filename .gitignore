@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.certs/
+data.json
+private-data/
+npm-debug.log*

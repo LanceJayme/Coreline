@@ -1,0 +1,19 @@
+{
+  "name": "coreline-hris",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Coreline Human Resource Information System",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "migrate:supabase": "node scripts/migrate-to-supabase.js",
+    "migrate:relational": "node scripts/migrate-relational.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
