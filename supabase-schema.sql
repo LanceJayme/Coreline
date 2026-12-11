@@ -88,10 +88,24 @@ CREATE TABLE IF NOT EXISTS public.personnel_files (
   storage_name text NOT NULL UNIQUE
 );
 
+CREATE TABLE IF NOT EXISTS public.urgent_messages (
+  id text PRIMARY KEY,
+  employee_id text NOT NULL REFERENCES public.employees(employee_id) ON DELETE CASCADE,
+  employee_name text NOT NULL DEFAULT '',
+  subject text NOT NULL,
+  message text NOT NULL,
+  status text NOT NULL DEFAULT 'Unread',
+  reply text NOT NULL DEFAULT '',
+  replied_by text NOT NULL DEFAULT '',
+  replied_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE INDEX IF NOT EXISTS employees_department_idx ON public.employees(department);
 CREATE INDEX IF NOT EXISTS attendance_employee_date_idx ON public.attendance(employee_id, date DESC);
 CREATE INDEX IF NOT EXISTS leave_requests_employee_status_idx ON public.leave_requests(employee_id, status);
 CREATE INDEX IF NOT EXISTS personnel_files_employee_uploaded_idx ON public.personnel_files(employee_id, uploaded_at DESC);
+CREATE INDEX IF NOT EXISTS urgent_messages_created_idx ON public.urgent_messages(created_at DESC);
 
 ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
@@ -99,11 +113,12 @@ ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.leave_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.leave_balances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.personnel_files ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.urgent_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.coreline_app_state ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.employees, public.users, public.attendance, public.leave_requests,
-  public.leave_balances, public.personnel_files FROM anon, authenticated;
+  public.leave_balances, public.personnel_files, public.urgent_messages FROM anon, authenticated;
 GRANT ALL ON TABLE public.employees, public.users, public.attendance, public.leave_requests,
-  public.leave_balances, public.personnel_files TO service_role;
+  public.leave_balances, public.personnel_files, public.urgent_messages TO service_role;
 REVOKE ALL ON TABLE public.coreline_app_state FROM anon, authenticated;
 GRANT ALL ON TABLE public.coreline_app_state TO service_role;

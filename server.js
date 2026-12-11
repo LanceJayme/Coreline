@@ -52,7 +52,8 @@ const defaultData = {
     { employeeId: "EMP-001", vacation: 10, sick: 8, emergency: 3 },
     { employeeId: "EMP-002", vacation: 12, sick: 10, emergency: 5 },
     { employeeId: "EMP-003", vacation: 11, sick: 9, emergency: 4 }
-  ]
+  ],
+  messages: []
 };
 
 function loadLocalData() {
@@ -63,6 +64,10 @@ function loadLocalData() {
   let migrated = false;
   if (!Array.isArray(savedData.personnelFiles)) {
     savedData.personnelFiles = [];
+    migrated = true;
+  }
+  if (!Array.isArray(savedData.messages)) {
+    savedData.messages = [];
     migrated = true;
   }
   for (const user of savedData.users) {
@@ -320,6 +325,42 @@ function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+function timeToMinutes(time) {
+  if (!/^\d{2}:\d{2}$/.test(String(time || ""))) return null;
+  const [hours, minutes] = String(time).split(":").map(Number);
+  return (hours * 60) + minutes;
+}
+
+function attendanceDetails(timeIn, timeOut) {
+  const scheduledStart = 8 * 60;
+  const graceMinutes = 10;
+  const scheduledEnd = 17 * 60;
+  const clockInMinutes = timeToMinutes(timeIn);
+  const clockOutMinutes = timeToMinutes(timeOut);
+  const minutesLate = clockInMinutes === null
+    ? 0
+    : Math.max(0, clockInMinutes - scheduledStart - graceMinutes);
+  const minutesUndertime = clockOutMinutes === null
+    ? 0
+    : Math.max(0, scheduledEnd - clockOutMinutes);
+  return { minutesLate, minutesUndertime };
+}
+
+function updateAttendanceStatus(record) {
+  const details = attendanceDetails(record.timeIn, record.timeOut);
+  if (record.status === "Absent") return record;
+  if (details.minutesLate > 0) {
+    record.status = "Late";
+    record.notes = `${details.minutesLate}-minute late`;
+  } else if (record.timeIn && details.minutesUndertime > 0) {
+    record.status = "Undertime";
+    record.notes = `Left ${details.minutesUndertime} minutes early`;
+  } else if (record.timeIn) {
+    record.status = "Present";
+  }
+  return record;
+}
+
 function serveStatic(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const requested = url.pathname === "/" ? "/index.html" : decodeURIComponent(url.pathname);
@@ -394,10 +435,12 @@ async function handleRequest(req, res) {
           record.timeIn = time;
           if (!record.status || record.status === "Absent") record.status = "Present";
         }
+        updateAttendanceStatus(record);
       } else {
         if (!record?.timeIn) return send(res, 409, { message: "You need to clock in before you can clock out." });
         if (record.timeOut) return send(res, 409, { message: "You have already clocked out today.", record });
         record.timeOut = time;
+        updateAttendanceStatus(record);
       }
 
       await saveData();
@@ -776,6 +819,7 @@ async function handleRequest(req, res) {
       data.employees = data.employees.filter(e => e.employeeId !== id);
       data.users = data.users.filter(user => user.employeeId !== id);
       data.leaveBalances = data.leaveBalances.filter(balance => balance.employeeId !== id);
+      data.messages = (data.messages || []).filter(message => message.employeeId !== id);
       const removedPersonnelFiles = data.personnelFiles.filter(file => file.employeeId === id);
       data.personnelFiles = data.personnelFiles.filter(file => file.employeeId !== id);
       await saveData();
@@ -800,9 +844,59 @@ async function handleRequest(req, res) {
       const existing = data.attendance.find(a => a.employeeId === employeeId && a.date === body.date);
       if (existing) return send(res, 409, { message: "Attendance already exists for this employee and date." });
       const record = { id: nextId(data.attendance, "ATT"), employeeId, date: body.date, shift: body.shift || "Morning", timeIn: body.timeIn || "", timeOut: body.timeOut || "", status: body.status || "Present", notes: body.notes || "" };
+      updateAttendanceStatus(record);
       data.attendance.push(record);
       await saveData();
       return send(res, 201, record);
+    }
+
+    if (req.method === "GET" && pathname === "/api/messages") {
+      const auth = requireRole(req, res, ["HR", "Employee"]);
+      if (!auth) return;
+      if (!Array.isArray(data.messages)) data.messages = [];
+      const messages = auth.role === "HR"
+        ? data.messages
+        : data.messages.filter(message => message.employeeId === auth.employeeId);
+      return send(res, 200, [...messages].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+    }
+    if (req.method === "POST" && pathname === "/api/messages") {
+      const auth = requireRole(req, res, ["Employee"]);
+      if (!auth) return;
+      const body = await readJson(req);
+      if (!String(body.subject || "").trim() || !String(body.message || "").trim()) {
+        return send(res, 400, { message: "Subject and message are required." });
+      }
+      if (!Array.isArray(data.messages)) data.messages = [];
+      const record = {
+        id: nextId(data.messages, "MSG"),
+        employeeId: auth.employeeId,
+        employeeName: employeeName(auth.employeeId),
+        subject: String(body.subject).trim(),
+        message: String(body.message).trim(),
+        status: "Unread",
+        reply: "",
+        repliedBy: "",
+        repliedAt: "",
+        createdAt: new Date().toISOString()
+      };
+      data.messages.push(record);
+      await saveData();
+      return send(res, 201, record);
+    }
+    if (req.method === "PUT" && /^\/api\/messages\/[^/]+\/reply$/.test(pathname)) {
+      const auth = requireRole(req, res, ["HR"]);
+      if (!auth) return;
+      const id = decodeURIComponent(pathname.split("/")[3]);
+      const record = data.messages?.find(message => message.id === id);
+      if (!record) return send(res, 404, { message: "Urgent message not found." });
+      const body = await readJson(req);
+      if (!String(body.reply || "").trim()) return send(res, 400, { message: "Enter a reply." });
+      record.reply = String(body.reply).trim();
+      record.repliedBy = auth.name;
+      record.repliedAt = new Date().toISOString();
+      record.status = "Replied";
+      await saveData();
+      return send(res, 200, record);
     }
 
     if (req.method === "GET" && pathname === "/api/leaves") {

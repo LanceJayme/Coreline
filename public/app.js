@@ -8,6 +8,7 @@ let attendance = [];
 let leaves = [];
 let balances = [];
 let personnelFiles = [];
+let messages = [];
 let myEmployeeRecord = null;
 let notifications = [];
 let readNotificationIds = new Set();
@@ -79,6 +80,16 @@ function updateNotifications() {
     return [];
   });
   notifications = [
+    ...messages
+      .filter(message => currentUser.role === "HR" ? message.status === "Unread" : Boolean(message.repliedAt))
+      .map(message => ({
+        id: `message-${message.id}-${message.status.toLowerCase().replace(/\s+/g,"-")}`,
+        date: message.repliedAt || message.createdAt,
+        title: currentUser.role === "HR" ? "Urgent employee message" : "Urgent message replied",
+        message: `${message.employeeName} · ${message.subject}`,
+        page: "messages",
+        filter: ""
+      })),
     ...visibleLeaves.map(leave => {
       const reviewed = leave.status === "Approved" || leave.status === "Rejected";
       const date = reviewed ? (leave.reviewedAt || leave.approvedAt || leave.createdAt) : (leave.createdAt || leave.startDate);
@@ -222,7 +233,7 @@ async function openApp() {
 }
 
 async function loadData() {
-  const requests = [api("/api/attendance"), api("/api/leaves"), api("/api/balances")];
+  const requests = [api("/api/attendance"), api("/api/leaves"), api("/api/balances"), api("/api/messages")];
   if (currentUser.role === "HR") requests.push(api("/api/employees"));
   else requests.push(api("/api/my-record"));
   requests.push(api("/api/201-files"));
@@ -230,21 +241,22 @@ async function loadData() {
   attendance = results[0];
   leaves = results[1];
   balances = results[2];
+  messages = results[3];
   if (currentUser.role === "HR") {
-    employees = results[3];
+    employees = results[4];
     myEmployeeRecord = null;
-    personnelFiles = results[4];
+    personnelFiles = results[5];
   } else {
     employees = [];
-    myEmployeeRecord = results[3];
-    personnelFiles = results[4];
+    myEmployeeRecord = results[4];
+    personnelFiles = results[5];
   }
   updateNotifications();
 }
 
 async function loadPage(page, filter = "") {
   $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.page === page));
-  const titles = { dashboard: ["Overview", "Dashboard"], employees: ["Employee directory", "Employees"], "personnel-files": [currentUser.role === "HR" ? "Personnel files" : "Your records", currentUser.role === "HR" ? "Employee Records" : "My Records"], attendance: ["Daily records", "Attendance"], leaves: ["Requests and balances", "Leave Management"], reports: ["Analytics", "Reports"], settings: ["Preferences", "Settings"] };
+  const titles = { dashboard: ["Overview", "Dashboard"], employees: ["Employee directory", "Employees"], "personnel-files": [currentUser.role === "HR" ? "Personnel files" : "Your records", currentUser.role === "HR" ? "Employee Records" : "My Records"], attendance: ["Daily records", "Attendance"], leaves: ["Requests and balances", "Leave Management"], messages: ["Employee support", "Urgent messages"], reports: ["Analytics", "Reports"], settings: ["Preferences", "Settings"] };
   $("#pageKicker").textContent = titles[page]?.[0] || "";
   $("#pageTitle").textContent = titles[page]?.[1] || "";
   const personnelNavLabel = document.querySelector('[data-page="personnel-files"] .nav-label');
@@ -255,6 +267,7 @@ async function loadPage(page, filter = "") {
   if (page === "personnel-files") renderPersonnelFiles(filter);
   if (page === "attendance") renderAttendance(filter);
   if (page === "leaves") renderLeaves(filter);
+  if (page === "messages") renderMessages();
   if (page === "reports") renderReports(filter);
   if (page === "settings") renderSettings();
 }
@@ -983,7 +996,7 @@ function renderAttendance(initialFilter = "") {
   $("#content").innerHTML = `
     <div class="panel"><div class="panel-header"><h3>Attendance records</h3><div class="toolbar"><label class="filter-label">From<input id="attendanceFrom" type="date" value="${fromDate}"></label><label class="filter-label">To<input id="attendanceTo" type="date" value="${toDate}"></label>${isEmployee ? "" : `<select id="attendanceEmployee"><option value="">All employees</option>${employeeOptions()}</select>`}<button class="btn" id="clearAttendanceFilters">Clear filters</button>${canRecord ? '<button class="btn primary" id="addAttendance">+ Record attendance</button>' : ""}</div></div>
     <div class="attendance-summary" id="attendanceSummary"></div>
-    <table><thead><tr><th>Employee</th><th>Date</th><th>Shift</th><th>Time in</th><th>Time out</th><th>Status</th></tr></thead><tbody id="attendanceRows">${attendanceRows(attendance)}</tbody></table></div>`;
+    <table><thead><tr><th>Employee</th><th>Date</th><th>Shift</th><th>Time in</th><th>Time out</th><th>Minutes late</th><th>Status</th></tr></thead><tbody id="attendanceRows">${attendanceRows(attendance)}</tbody></table></div>`;
   const applyFilters = () => {
     const from = $("#attendanceFrom").value;
     const to = $("#attendanceTo").value;
@@ -994,7 +1007,8 @@ function renderAttendance(initialFilter = "") {
       (!employeeId || record.employeeId === employeeId)
     );
     const counts = ["Present", "Late", "Absent", "Undertime"].map(status => `${status}: ${filtered.filter(record => record.status === status).length}`);
-    $("#attendanceSummary").innerHTML = `<span>${filtered.length} record${filtered.length === 1 ? "" : "s"}</span>${counts.map(count => `<span>${escapeHtml(count)}</span>`).join("")}`;
+    const totalLate = filtered.reduce((sum, record) => sum + attendanceMinutesLate(record), 0);
+    $("#attendanceSummary").innerHTML = `<span>${filtered.length} record${filtered.length === 1 ? "" : "s"}</span><span>Total minutes late: ${totalLate}</span>${counts.map(count => `<span>${escapeHtml(count)}</span>`).join("")}`;
     $("#attendanceRows").innerHTML = attendanceRows(filtered);
   };
   $("#attendanceFrom").addEventListener("change", applyFilters);
@@ -1010,8 +1024,15 @@ function renderAttendance(initialFilter = "") {
   $("#addAttendance")?.addEventListener("click", () => attendanceModal());
 }
 
+function attendanceMinutesLate(record) {
+  const match = /^(\d{2}):(\d{2})$/.exec(record.timeIn || "");
+  if (!match) return 0;
+  const minutes = (Number(match[1]) * 60) + Number(match[2]);
+  return Math.max(0, minutes - (8 * 60) - 10);
+}
+
 function attendanceRows(items) {
-  return items.map(a => `<tr><td><strong>${escapeHtml(a.employeeId)}</strong></td><td>${escapeHtml(formatDate(a.date))}</td><td>${escapeHtml(a.shift)}</td><td>${escapeHtml(formatTime(a.timeIn))}</td><td>${escapeHtml(formatTime(a.timeOut))}</td><td>${badge(a.status)}</td></tr>`).join("") || `<tr><td colspan="6">No attendance records found.</td></tr>`;
+  return items.map(a => `<tr><td><strong>${escapeHtml(a.employeeId)}</strong></td><td>${escapeHtml(formatDate(a.date))}</td><td>${escapeHtml(a.shift)}</td><td>${escapeHtml(formatTime(a.timeIn))}</td><td>${escapeHtml(formatTime(a.timeOut))}</td><td>${attendanceMinutesLate(a)} min</td><td>${badge(a.status)}</td></tr>`).join("") || `<tr><td colspan="7">No attendance records found.</td></tr>`;
 }
 
 function attendanceModal() {
@@ -1027,6 +1048,53 @@ function attendanceModal() {
     event.preventDefault();
     try { await api("/api/attendance", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(event.target))) }); closeModal(); toast("Attendance recorded."); await loadPage("attendance"); } catch (error) { toast(error.message); }
   });
+}
+
+function renderMessages() {
+  const isEmployee = currentUser.role === "Employee";
+  $("#content").innerHTML = `
+    ${isEmployee ? `<div class="panel urgent-compose"><div class="panel-header"><h3>Send an urgent message</h3></div><form id="urgentMessageForm" class="urgent-message-form">
+      <label>Subject<input name="subject" maxlength="100" required placeholder="What do you need help with?"></label>
+      <label>Message<textarea name="message" maxlength="1000" required placeholder="Describe your urgent request"></textarea></label>
+      <button type="submit" class="btn primary">Send to HR</button>
+    </form></div>` : ""}
+    <div class="panel"><div class="panel-header"><h3>${isEmployee ? "My messages" : "Employee messages"}</h3><span class="stat-detail">${messages.length} ${messages.length === 1 ? "message" : "messages"}</span></div>
+      <div class="urgent-message-list">${messages.map(message => `
+        <article class="urgent-message-card">
+          <div class="urgent-message-heading"><div><strong>${escapeHtml(message.subject)}</strong><span>${escapeHtml(message.employeeName || message.employeeId)} · ${escapeHtml(formatActivityDate(message.createdAt))}</span></div>${badge(message.status)}</div>
+          <p>${escapeHtml(message.message)}</p>
+          ${message.reply ? `<div class="urgent-message-reply"><strong>HR reply${message.repliedBy ? ` · ${escapeHtml(message.repliedBy)}` : ""}</strong><p>${escapeHtml(message.reply)}</p><small>${escapeHtml(formatActivityDate(message.repliedAt))}</small></div>` : ""}
+          ${currentUser.role === "HR" && !message.reply ? `<form class="urgent-reply-form" data-reply-message="${escapeHtml(message.id)}"><label>Reply<textarea name="reply" maxlength="1000" required placeholder="Write a response"></textarea></label><button type="submit" class="btn primary">Send reply</button></form>` : ""}
+        </article>`).join("") || `<p class="urgent-message-empty">No urgent messages yet.</p>`}</div>
+    </div>`;
+
+  $("#urgentMessageForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await api("/api/messages", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      toast("Urgent message sent to HR.");
+      await loadPage("messages");
+    } catch (error) {
+      toast(error.message);
+      button.disabled = false;
+    }
+  });
+  $$(".urgent-reply-form").forEach(form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await api(`/api/messages/${encodeURIComponent(form.dataset.replyMessage)}/reply`, { method: "PUT", body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      toast("Reply sent.");
+      await loadPage("messages");
+    } catch (error) {
+      toast(error.message);
+      button.disabled = false;
+    }
+  }));
 }
 
 function renderLeaves(initialFilter = "") {

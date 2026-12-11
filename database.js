@@ -36,6 +36,14 @@ async function loadRelationalState(client) {
   const personnelFiles = await client.query(`SELECT id, employee_id, employee_name, category, file_name, mime_type, size, status,
     uploaded_at, uploaded_by, uploaded_by_id, reviewed_at, reviewed_by, reviewed_by_id,
     review_note, storage_name FROM public.personnel_files ORDER BY uploaded_at DESC`);
+  let urgentMessages;
+  try {
+    urgentMessages = await client.query(`SELECT id, employee_id, employee_name, subject, message, status,
+      reply, replied_by, replied_at, created_at FROM public.urgent_messages ORDER BY created_at DESC`);
+  } catch (error) {
+    if (error.code !== "42P01") throw error;
+    urgentMessages = { rows: [] };
+  }
 
   if (!employees.rowCount) {
     throw new Error("Supabase relational tables are empty. Run `npm.cmd run migrate:relational` first.");
@@ -78,6 +86,12 @@ async function loadRelationalState(client) {
       uploadedById: row.uploaded_by_id, reviewedAt: timestamp(row.reviewed_at),
       reviewedBy: row.reviewed_by, reviewedById: row.reviewed_by_id,
       reviewNote: empty(row.review_note), storageName: row.storage_name
+    })),
+    messages: urgentMessages.rows.map(row => ({
+      id: row.id, employeeId: row.employee_id, employeeName: row.employee_name,
+      subject: row.subject, message: row.message, status: row.status,
+      reply: empty(row.reply), repliedBy: empty(row.replied_by),
+      repliedAt: timestamp(row.replied_at), createdAt: timestamp(row.created_at)
     }))
   };
 }
@@ -141,6 +155,15 @@ async function insertRelationalState(client, state) {
         row.reviewedBy || "", row.reviewedById || null, row.reviewNote || "", row.storageName]
     );
   }
+  for (const row of state.messages || []) {
+    await client.query(
+      `INSERT INTO public.urgent_messages
+       (id, employee_id, employee_name, subject, message, status, reply, replied_by, replied_at, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [row.id, row.employeeId, row.employeeName || "", row.subject, row.message, row.status || "Unread",
+        row.reply || "", row.repliedBy || "", row.repliedAt || null, row.createdAt || null]
+    );
+  }
 }
 
 async function replaceRelationalState(client, state) {
@@ -148,6 +171,11 @@ async function replaceRelationalState(client, state) {
   await client.query("DELETE FROM public.leave_requests");
   await client.query("DELETE FROM public.leave_balances");
   await client.query("DELETE FROM public.personnel_files");
+  try {
+    await client.query("DELETE FROM public.urgent_messages");
+  } catch (error) {
+    if (error.code !== "42P01") throw error;
+  }
   await client.query("DELETE FROM public.users");
   await client.query("DELETE FROM public.employees");
   await insertRelationalState(client, state);
